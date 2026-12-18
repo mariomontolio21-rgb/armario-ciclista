@@ -105,6 +105,7 @@ dialog form{padding:28px;display:grid;gap:16px}
 .grupo{grid-column:1/-1;margin:20px 0 0;font-size:15px;font-weight:600}
 ul.kit li.sep{border-top:0;padding:16px 0 4px}ul.kit li.sep span{font-size:13px;color:var(--acc);font-weight:600}
 .item .foto{grid-column:1/-1;width:72px;height:72px;object-fit:cover;border-radius:14px}
+.resumen{background:var(--card);border-radius:16px;padding:14px 16px;line-height:1.5}.resumen b{font-weight:700}
 .fotoW{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#fFotoV{width:88px;height:88px;object-fit:cover;border-radius:16px}
 details summary{list-style:none}details summary::-webkit-details-marker{display:none}
 footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
@@ -172,7 +173,7 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
         <ul class="kit" id="kit"></ul>
         <div class="bolsa hidden" id="bolsaW"><h3>Al salir, y luego al bolsillo</h3><ul class="kit" id="bolsa"></ul></div>
         <div id="avisos"></div>
-        <div class="usada"><button type="button" id="bUsada" class="claro">Me lo he puesto hoy</button><span class="meta" id="vUsada">Culotte, maillot e interior quedan para lavar mañana.</span></div>
+        <div class="usada"><button type="button" id="bUsada" class="claro">Me lo he puesto hoy</button><button type="button" id="bRep">Repensar</button><button type="button" id="bVolver" class="ghost hidden">Volver a la primera</button><span class="meta" id="vUsada">Culotte, maillot e interior quedan para lavar mañana.</span></div>
         <div class="fb" id="fb"><span>Después de la salida, ¿cómo fuiste?</span>
           <button type="button" data-f="1">Pasé frío</button><button type="button" data-f="0">Perfecto</button><button type="button" data-f="-1">Pasé calor</button></div>
       </div>
@@ -183,7 +184,7 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
 <section class="band"><div class="wrap">
   <div class="armhead">
     <div><h2>Mi armario</h2><p class="meta">Cada prenda con el rango de temperatura en el que te funciona.</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="bEj" class="hidden">Cargar armario de ejemplo</button><button type="button" id="bNueva" class="pri">Añadir prenda</button></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="bEj" class="hidden">Cargar armario de ejemplo</button><button type="button" id="bFotoN" class="hidden">Añadir con foto</button><button type="button" id="bNueva" class="pri">Añadir prenda</button></div>
   </div>
   <div id="cats" class="cats"></div>
 
@@ -203,9 +204,11 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
 <dialog id="dlg"><form id="frm" method="dialog">
   <h2 id="dlgT">Nueva prenda</h2>
   <div class="fotoW hidden"><img id="fFotoV" class="hidden" alt="Foto de la prenda"><label>Foto (opcional): Claude reconoce el tipo, la marca y el modelo<input id="fFoto" type="file" accept="image/*"></label><span class="meta" id="fFotoE"></span></div>
+  <div id="fRes" class="resumen hidden"><span id="fResT"></span> <button type="button" id="fResE" class="ghost">Cambiar datos</button></div>
+  <div id="fDatos">
   <div class="two">
-    <label>Marca<input id="fMar" required maxlength="40" placeholder="Ej. Castelli"></label>
-    <label>Modelo<input id="fMod" required maxlength="60" placeholder="Ej. Perfetto RoS 2 o un sotocasco"></label>
+    <label>Marca<input id="fMar" maxlength="40" placeholder="Ej. Castelli"></label>
+    <label>Modelo<input id="fMod" maxlength="60" placeholder="Ej. Perfetto RoS 2 o un sotocasco"></label>
   </div>
   <div class="two">
     <label>Tipo<select id="fCat"></select></label>
@@ -215,6 +218,7 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
     <div class="two"><label>Desde (°C)<input id="fFmin" type="number" step="1"></label><label>Hasta (°C)<input id="fFmax" type="number" step="1"></label></div>
     <div class="buscar"><button type="button" id="bBus" class="hidden">Buscar</button><span class="meta" id="fFsrc">Míralo en la web de la marca o en la etiqueta.</span></div>
   </fieldset>
+  </div>
   <fieldset class="rango"><legend>Según tú: ¿entre qué temperaturas te la pondrías?</legend>
     <div class="two"><label>Desde (°C)<input id="fMmin" type="number" step="1"></label><label>Hasta (°C)<input id="fMmax" type="number" step="1"></label></div>
   </fieldset>
@@ -285,12 +289,16 @@ const lavable=i=>!!CAT[i.cat]?.lav;
 const diaStr=(off=0)=>{const d=new Date();d.setDate(d.getDate()+off);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const sucia=i=>lavable(i)&&i.usado===diaStr(-1);
 let faltan=new Set();
+// Repensar: prendas descartadas para esta propuesta. Si hay otra que encaje, se usa; si no, se mantiene.
+let rech=[];const rechazada=i=>rech.includes(i.id);
 const dist=(it,E)=>E<it.tMin?it.tMin-E:E>it.tMax?E-it.tMax:0;
 function best(slot,E,forzar){
   const all=items.filter(i=>slotOf(i)===slot),limpias=all.filter(i=>!sucia(i)),l=limpias.length?limpias:all;
   if(!limpias.length&&all.length&&all.some(lavable))faltan.add(slot);
-  const ok=l.filter(i=>fit(i,E));
-  const pool=ok.length?ok:(forzar?l:[]);
+  const ok=l.filter(i=>fit(i,E)),nuevas=ok.filter(i=>!rechazada(i)),otras=l.filter(i=>!rechazada(i));
+  // Al repensar vale también algo que se quede a 2 °C o menos de su rango.
+  const cerca=rech.length&&ok.some(rechazada)?otras.filter(i=>dist(i,E)<=2):[];
+  const pool=nuevas.length?nuevas:cerca.length?cerca:ok.length?ok:(forzar?(otras.length?otras:l):[]);
   pool.sort((a,b)=>dist(a,E)-dist(b,E)||Math.abs((a.tMin+a.tMax)/2-E)-Math.abs((b.tMin+b.tMax)/2-E)||(a.tMax-a.tMin)-(b.tMax-b.tMin));
   return pool[0]||null;
 }
@@ -302,7 +310,7 @@ function limpiar(o,x={}){
 }
 // El mono sustituye a maillot y culotte cuando no los hay limpios para esa temperatura.
 function usaMono(o,E){const m=best('mono',E,0);if(!m)return;
-  if(!o.maillot||!o.culotte||!fit(o.maillot,E)||!fit(o.culotte,E)||sucia(o.maillot)||sucia(o.culotte)){delete o.maillot;delete o.culotte;o.mono=m}}
+  if(!o.maillot||!o.culotte||!fit(o.maillot,E)||!fit(o.culotte,E)||sucia(o.maillot)||sucia(o.culotte)||rechazada(o.maillot)||rechazada(o.culotte)){delete o.maillot;delete o.culotte;o.mono=m}}
 // Con chaqueta va solo la térmica debajo: sin maillot (ni mono).
 function conChaqueta(o,E){delete o.maillot;if(!o.base){const b=best('base',E,1);if(b)o.base=b}}
 function conjunto(E,lluvia){
@@ -368,7 +376,7 @@ function recomendar(){
   if(S.llu==='si'&&!fin.impermeable)avisos.push('Va a llover y no tienes chubasquero en el armario.');
   if(lo.E<0)avisos.push('Temperatura de referencia bajo cero: cuidado con hielo en sombras y bajadas.');
   av.innerHTML=avisos.map(a=>'<div class="aviso">'+esc(a)+'</div>').join('');
-  last={E:mid,fin};
+  last={E:mid,fin,extra};$('bVolver').classList.toggle('hidden',!rech.length);
 }
 
 // ---- pintar armario ----
@@ -453,14 +461,22 @@ $('fFoto').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f
     if(r?.modelo&&!$('fMod').value)$('fMod').value=String(r.modelo).slice(0,60);
     if(!$('fMod').value&&r?.descripcion)$('fMod').value=String(r.descripcion).slice(0,60);
     E.textContent=CAT[r?.tipo]?'Parece: '+CAT[r.tipo].n+(r.marca?' de '+String(r.marca).slice(0,40):'')+'.':'No reconozco el tipo: elígelo en la lista.';
-    if($('fMar').value&&$('fMod').value&&$('fFmin').value==='')$('bBus').click();
+    if(CAT[r?.tipo]){resumen();$('fMmin').focus();E.textContent='Solo falta tu rango: ¿entre qué temperaturas te la pondrías?'}
+    if($('fMod').value&&$('fFmin').value==='')$('bBus').click();
   }catch(x){E.textContent=x?.code==='rate_limited'?'Demasiadas consultas; rellena tú los datos.':'No pude reconocerla: rellena tú los datos.'}});
 function abrir(it){editId=it?.id||null;$('dlgT').textContent=it?'Editar prenda':'Nueva prenda';
   const viejo=it&&it.fabMin==null&&it.myMin==null;   // prendas de antes: su rango pasa a ser el tuyo
   $('fMar').value=it?.marca||'';$('fMod').value=it?.modelo||(viejo?it.nombre:'');$('fNom').value=it?.apodo||'';$('fCat').value=it?.cat||'';fFotoId=it?.foto||'';verFoto(fFotoId?'/_blob/'+encodeURIComponent(fFotoId):'');$('fFoto').value='';$('fFotoE').textContent='';
   $('fFmin').value=it?.fabMin??'';$('fFmax').value=it?.fabMax??'';$('fMmin').value=it?.myMin??(viejo?it.tMin:'');$('fMmax').value=it?.myMax??(viejo?it.tMax:'');
   fSrc=it?.fabSrc||'';pintarSrc(fSrc?'Fuente guardada.':'Míralo en la web de la marca o en la etiqueta.');
-  $('fDel').classList.toggle('hidden',!it);$('dlg').showModal();mix();$('fMar').focus()}
+  modoDatos(true);$('fDel').classList.toggle('hidden',!it);$('dlg').showModal();mix();$('fMar').focus()}
+// Con foto: si Claude lo reconoce, se ven solo el resumen y tu rango.
+function modoDatos(ver){$('fDatos').classList.toggle('hidden',!ver);$('fRes').classList.toggle('hidden',ver)}
+function resumen(){const c=CAT[$('fCat').value],a=num($('fFmin').value),b=num($('fFmax').value);
+  $('fResT').innerHTML='<b>'+esc(c?c.n:'Tipo sin saber')+'</b> · '+esc([$('fMar').value,$('fMod').value].filter(Boolean).join(' ')||'sin marca visible')+(a!=null&&b!=null?'<br>Fabricante: '+a+' a '+b+' °C':'<br>Buscando el rango del fabricante…');
+  modoDatos(false)}
+$('fResE').addEventListener('click',()=>{modoDatos(true);$('fMar').focus()});
+$('bFotoN').addEventListener('click',()=>{abrir(null);$('fFoto').click()});
 function pintarSrc(txt,url){const e=$('fFsrc');e.textContent='';if(!txt)return;e.append(txt);const u=url||fSrc;if(u&&/^https:\/\//.test(u)){const a=document.createElement('a');a.href=u;a.textContent=' Ver fuente';a.target='_blank';a.rel='noopener';e.append(a)}}
 function rangos(){return[num($('fFmin').value),num($('fFmax').value),num($('fMmin').value),num($('fMmax').value)]}
 function mix(){const r=mezcla(...rangos()),[a,b,c,d]=rangos(),e=$('fMix');
@@ -468,17 +484,17 @@ function mix(){const r=mezcla(...rangos()),[a,b,c,d]=rangos(),e=$('fMix');
 for(const id of ['fFmin','fFmax','fMmin','fMmax'])$(id).addEventListener('input',mix);
 $('bBus').addEventListener('click',async()=>{
   const marca=$('fMar').value.trim(),modelo=$('fMod').value.trim();
-  if(!marca||!modelo){pintarSrc('Escribe la marca y el modelo primero.');return}
+  if(!modelo){pintarSrc('Escribe al menos el modelo o una descripción.');return}
   if(!sample){pintarSrc('La búsqueda no está disponible aquí; ponlo a mano.');return}
   $('bBus').disabled=true;pintarSrc('Buscando '+marca+' '+modelo+'…');
   try{
-    const tipo=CAT[$('fCat').value].n;
-    const r=await sample.json('Prenda de ciclismo: marca "'+marca.slice(0,40)+'", modelo "'+modelo.slice(0,60)+'", tipo '+tipo+'. Busca en la web de la marca o en tiendas el rango de temperatura recomendado por el fabricante para usarla. Si el fabricante no da cifras, estímalo por el tejido y la gama del producto y dilo. Responde SOLO con JSON: {"tMin":number (°C),"tMax":number (°C),"del_fabricante":boolean (true si las cifras son del fabricante),"fuente":string (URL https de donde lo sacas, o ""),"tipo": uno de '+JSON.stringify(CATS.map(c=>c.k))+'}.',{webSearch:true,modelTier:'quick'});
+    const tipo=CAT[$('fCat').value]?.n||'sin saber';
+    const r=await sample.json('Prenda de ciclismo: marca "'+(marca||'desconocida').slice(0,40)+'", modelo "'+modelo.slice(0,60)+'", tipo '+tipo+'. Busca en la web de la marca o en tiendas el rango de temperatura recomendado por el fabricante para usarla. Si el fabricante no da cifras, estímalo por el tejido y la gama del producto y dilo. Responde SOLO con JSON: {"tMin":number (°C),"tMax":number (°C),"del_fabricante":boolean (true si las cifras son del fabricante),"fuente":string (URL https de donde lo sacas, o ""),"tipo": uno de '+JSON.stringify(CATS.map(c=>c.k))+'}.',{webSearch:true,modelTier:'quick'});
     const a=num(r?.tMin),b=num(r?.tMax);if(a==null||b==null)throw new Error('sin datos');
     $('fFmin').value=Math.round(Math.min(a,b));$('fFmax').value=Math.round(Math.max(a,b));
     if(!$('fCat').value&&CAT[r.tipo])$('fCat').value=r.tipo;
     fSrc=typeof r.fuente==='string'&&/^https:\/\//.test(r.fuente)?r.fuente.slice(0,300):'';
-    pintarSrc(r.del_fabricante?'Dato del fabricante.':'El fabricante no da cifras: es una estimación.',fSrc);mix();
+    pintarSrc(r.del_fabricante?'Dato del fabricante.':'El fabricante no da cifras: es una estimación.',fSrc);mix();if(!$('fRes').classList.contains('hidden'))resumen();
   }catch(e){pintarSrc(e?.code==='rate_limited'?'Demasiadas búsquedas; prueba en un rato.':'No lo encontré; ponlo a mano.')}
   finally{$('bBus').disabled=false}});
 $('bNueva').addEventListener('click',()=>abrir(null));
@@ -488,14 +504,23 @@ $('bUsada').addEventListener('click',async()=>{const l=Object.values(last?.fin||
   if(!l.length){$('vUsada').textContent='No hay culotte, maillot ni térmica en la recomendación.';return}
   for(const it of l)await guardarItem({...it,usado:diaStr(0)});
   $('vUsada').textContent='Anotado. Mañana no contaré con: '+l.map(i=>i.nombre).join(', ')+'.'});
+$('bRep').addEventListener('click',()=>{if(!last){$('vUsada').textContent='Primero necesito el tiempo y tu armario.';return}
+  const antes=[...Object.values(last.fin||{}),...Object.values(last.extra||{})];
+  const viejas=rech.slice();rech=[...new Set([...rech,...antes.map(i=>i.id)])];recomendar();
+  const ahora=[...Object.values(last?.fin||{}),...Object.values(last?.extra||{})],nuevas=ahora.filter(i=>!antes.includes(i));
+  if(!nuevas.length||nuevas.every(i=>viejas.includes(i.id))){const habia=viejas.length;rech=[];recomendar();$('vUsada').textContent=habia?'No quedan más alternativas: vuelvo a la primera propuesta.':'No hay otra combinación que encaje con tu armario: te dejo la primera.';return}
+  const cambia=ahora.filter(i=>!antes.includes(i)).map(i=>i.nombre);
+  $('vUsada').textContent='Otra opción, lo más parecida posible: cambio a '+cambia.join(', ')+'.'});
+$('bVolver').addEventListener('click',()=>{rech=[];recomendar();$('vUsada').textContent='Vuelves a la propuesta inicial.'});
 $('fCan').addEventListener('click',()=>$('dlg').close());
 $('fDel').addEventListener('click',()=>{if(editId)borrarItem(editId);$('dlg').close()});
 $('frm').addEventListener('submit',e=>{e.preventDefault();
   const [a,b,c,d]=rangos(),r=mezcla(a,b,c,d);if(!r){mix();return}
   const marca=$('fMar').value.trim().slice(0,40),modelo=$('fMod').value.trim().slice(0,60),apodo=$('fNom').value.trim().slice(0,60);
   const f=a!=null&&b!=null,m=c!=null&&d!=null;
+  if(!marca&&!modelo){modoDatos(true);$('fMix').textContent='Escribe la marca y el modelo.';$('fMod').focus();return}
   const cat=$('fCat').value||guessCat([marca,modelo,apodo].join(' '));
-  if(!cat){$('fMix').textContent='No sé de qué tipo es: elígelo en la lista.';$('fCat').focus();return}
+  if(!cat){modoDatos(true);$('fMix').textContent='No sé de qué tipo es: elígelo en la lista.';$('fCat').focus();return}
   guardarItem({id:editId||nid(),nombre:apodo||[marca,modelo].filter(Boolean).join(' ')||'Prenda',marca,modelo,apodo,cat,foto:fFotoId||'',
     tMin:r[0],tMax:r[1],fabMin:f?Math.min(a,b):null,fabMax:f?Math.max(a,b):null,fabSrc:f?fSrc:'',myMin:m?Math.min(c,d):null,myMax:m?Math.max(c,d):null});
   $('dlg').close()});
