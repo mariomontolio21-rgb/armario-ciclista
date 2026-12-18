@@ -303,11 +303,13 @@ function limpiar(o,x={}){
 // El mono sustituye a maillot y culotte cuando no los hay limpios para esa temperatura.
 function usaMono(o,E){const m=best('mono',E,0);if(!m)return;
   if(!o.maillot||!o.culotte||!fit(o.maillot,E)||!fit(o.culotte,E)||sucia(o.maillot)||sucia(o.culotte)){delete o.maillot;delete o.culotte;o.mono=m}}
+// Con chaqueta va solo la térmica debajo: sin maillot (ni mono).
+function conChaqueta(o,E){delete o.maillot;if(!o.base){const b=best('base',E,1);if(b)o.base=b}}
 function conjunto(E,lluvia){
   const o={};
   for(const sl of SLOTS){if(sl.k==='impermeable')continue;const it=best(sl.k,E,sl.req);if(it)o[sl.k]=it}
   limpiar(o);
-  usaMono(o,E);
+  if(o.chaqueta)conChaqueta(o,E);else usaMono(o,E);
   if(lluvia){const it=best('impermeable',E,1);if(it)o.impermeable=it}
   return o;
 }
@@ -350,7 +352,8 @@ function recomendar(){
     else if(sl.quita){if(fHi[k])fin[k]=fHi[k];else if(fLo[k])extra[k]=fLo[k]}
     else if(fMid[k])fin[k]=fMid[k];
   }
-  if(fMid.mono){delete fin.maillot;delete fin.culotte;fin.mono=fMid.mono}
+  if(fin.chaqueta){delete fin.mono;if(!fin.culotte){const c=best('culotte',mid,1);if(c)fin.culotte=c}conChaqueta(fin,mid)}
+  else if(fMid.mono){delete fin.maillot;delete fin.culotte;fin.mono=fMid.mono}
   limpiar(fin,extra);
   if(S.llu==='posible'&&!fin.impermeable){const it=best('impermeable',lo.E,1)||(!fin.chaleco&&!extra.chaleco&&best('chaleco',lo.E,1));if(it)extra[slotOf(it)]=it}
   $('vRef').textContent=lo.E===hi.E?lo.E+' °C':lo.E+' a '+hi.E+' °C';
