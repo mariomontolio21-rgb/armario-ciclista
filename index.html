@@ -236,11 +236,13 @@ const CATS=[
  {k:'base',n:'Térmica interior',z:['torso'],slot:'base',lav:1},
  {k:'culotte_c',n:'Culotte corto',z:['muslos'],slot:'culotte',lav:1},
  {k:'culotte_l',n:'Culotte largo',z:['muslos','piernas'],slot:'culotte',lav:1,largo:1},
+ {k:'mono',n:'Mono',z:['torso','muslos'],slot:'mono',lav:1},
  {k:'perneras',n:'Perneras',z:['piernas'],slot:'piernas',comp:1},
  {k:'rodilleras',n:'Rodilleras',z:['piernas'],slot:'piernas',comp:1},
  {k:'manguitos',n:'Manguitos',z:['brazos'],slot:'manguitos',comp:1},
  {k:'cubrebocas',n:'Cubrebocas',z:['cabeza'],slot:'cubrebocas',comp:1},
  {k:'braga',n:'Braga',z:['cabeza'],slot:'braga',comp:1},
+ {k:'calcetines',n:'Calcetines',z:['pies'],slot:'calcetines',comp:1},
  {k:'cubre',n:'Cubrezapatillas',z:['pies'],slot:'pies',comp:1},
  {k:'punteras',n:'Punteras',z:['pies'],slot:'pies',comp:1},
  {k:'guantes',n:'Guantes',z:['manos'],slot:'guantes',comp:1},
@@ -248,14 +250,14 @@ const CATS=[
 const CAT=Object.fromEntries(CATS.map(c=>[c.k,c]));
 // Huecos del conjunto: de cada uno se elige como mucho una prenda.
 const SLOTS=[{k:'chaqueta'},{k:'impermeable'},{k:'maillot',req:1,n:'Maillot'},{k:'chaleco',quita:1},{k:'base'},{k:'culotte',req:1,n:'Culotte'},
- {k:'piernas',quita:1},{k:'manguitos',quita:1},{k:'cubrebocas',quita:1},{k:'braga',quita:1},{k:'pies'},{k:'guantes'},{k:'sotocasco',quita:1}];
+ {k:'piernas',quita:1},{k:'manguitos',quita:1},{k:'cubrebocas',quita:1},{k:'braga',quita:1},{k:'calcetines'},{k:'pies'},{k:'guantes'},{k:'sotocasco',quita:1}];
 const slotOf=i=>CAT[i.cat]?.slot;
 // Prendas guardadas con las categorías de antes.
 function migrar(i){if(CAT[i.cat])return i;const t=(i.nombre||'')+' '+(i.modelo||'');
   const m={maillot:i.largo?'maillot_l':'maillot_c',culotte:i.largo?'culotte_l':'culotte_c',cabeza:'braga',perneras:/rodill/i.test(t)?'rodilleras':'perneras',extra:guessCat(t)||'sotocasco'}[i.cat];
   return m?{...i,cat:m}:null}
 // Adivina el tipo por el nombre, la marca y el modelo.
-const PISTAS=[['sotocasco',/sotocasco|skull ?cap|beanie|gorro|under ?helmet/],['cubre',/cubrezap|cubre ?zap|overshoe|shoe ?cover|botin/],['punteras',/puntera|toe ?cover/],['guantes',/guante|glove|mit[oó]n/],
+const PISTAS=[['mono',/\bmono\b|skin ?suit|speed ?suit|tri ?suit|body ?suit|aero ?suit|one[- ]?piece/],['sotocasco',/sotocasco|skull ?cap|beanie|gorro|under ?helmet/],['cubre',/cubrezap|cubre ?zap|overshoe|shoe ?cover|botin/],['punteras',/puntera|toe ?cover/],['calcetines',/calcet|\bsocks?\b/],['guantes',/guante|glove|mit[oó]n/],
  ['manguitos',/manguito|arm ?warmer/],['perneras',/pernera|leg ?warmer/],['rodilleras',/rodiller|knee ?warmer/],['cubrebocas',/cubreboca|mascarilla|face ?mask|balaclava|pasamonta/],['braga',/braga|buff|neck ?warmer|tubular|cuello/],
  ['chaleco',/chalec|\bvest\b|gilet/],['impermeable',/chubasq|impermeab|rain ?jacket|lluvia|waterproof|shakedry/],['chaqueta',/chaquet|jacket|giubbino|softshell|cortavientos/],
  ['base',/interior|t[eé]rmica|base ?layer|baselayer|undershirt/],['culotte_l',/(culot|bib).*(larg|tight|invierno|winter)|tights|mallas|pantal[oó]n/],['culotte_c',/culot|bib ?short|\bshorts?\b/],
@@ -263,9 +265,9 @@ const PISTAS=[['sotocasco',/sotocasco|skull ?cap|beanie|gorro|under ?helmet/],['
 function guessCat(t){t=String(t||'').toLowerCase();for(const [k,r] of PISTAS)if(r.test(t))return k;return null}
 const EJEMPLO=[
  ['Chaqueta de invierno','chaqueta',-10,9],['Chubasquero','impermeable',0,25],['Maillot manga corta','maillot_c',16,40],['Maillot térmico','maillot_l',3,16],
- ['Chaleco cortavientos','chaleco',8,15],['Térmica sin mangas','base',15,28],['Térmica manga larga','base',-10,12],['Culotte corto','culotte_c',13,40],['Culotte largo térmico','culotte_l',-10,13],
+ ['Chaleco cortavientos','chaleco',8,15],['Térmica sin mangas','base',15,28],['Térmica manga larga','base',-10,12],['Culotte corto','culotte_c',13,40],['Culotte largo térmico','culotte_l',-10,13],['Mono de verano','mono',18,35],
  ['Perneras','perneras',4,11],['Rodilleras','rodilleras',10,15],['Manguitos','manguitos',10,17],['Cubrebocas','cubrebocas',-10,2],['Braga de cuello','braga',-10,9],
- ['Cubrezapatillas','cubre',-10,6],['Punteras','punteras',6,12],['Guantes cortos','guantes',12,40],['Guantes finos','guantes',5,13],['Guantes de invierno','guantes',-10,6],['Sotocasco','sotocasco',-10,5]];
+ ['Calcetines finos','calcetines',13,40],['Calcetines de invierno','calcetines',-10,13],['Cubrezapatillas','cubre',-10,6],['Punteras','punteras',6,12],['Guantes cortos','guantes',12,40],['Guantes finos','guantes',5,13],['Guantes de invierno','guantes',-10,6],['Sotocasco','sotocasco',-10,5]];
 
 let S={dis:'carretera',int:'media',vie:'0',llu:'no',hora:'',dur:'2',tIni:'',tFin:'',ciudad:'',sens:0,clima:null};
 let items=[];let db=null,sample=null,editId=null,last=null;
@@ -298,10 +300,14 @@ function limpiar(o,x={}){
   if(largo(o.maillot)){delete o.manguitos;delete x.manguitos}
   if(largo(o.culotte)){delete o.piernas;delete x.piernas}
 }
+// El mono sustituye a maillot y culotte cuando no los hay limpios para esa temperatura.
+function usaMono(o,E){const m=best('mono',E,0);if(!m)return;
+  if(!o.maillot||!o.culotte||!fit(o.maillot,E)||!fit(o.culotte,E)||sucia(o.maillot)||sucia(o.culotte)){delete o.maillot;delete o.culotte;o.mono=m}}
 function conjunto(E,lluvia){
   const o={};
   for(const sl of SLOTS){if(sl.k==='impermeable')continue;const it=best(sl.k,E,sl.req);if(it)o[sl.k]=it}
   limpiar(o);
+  usaMono(o,E);
   if(lluvia){const it=best('impermeable',E,1);if(it)o.impermeable=it}
   return o;
 }
@@ -326,7 +332,7 @@ function recomendar(){
   document.querySelectorAll('svg.fig .p').forEach(p=>p.classList.remove('on','bag'));
   $('bloqueTiempo').classList.toggle('hidden',S.dis==='rodillo');
   if(S.dis==='rodillo'&&items.length){
-    const o={};for(const k of ['maillot_c','culotte_c']){const all=items.filter(i=>i.cat===k),cl=all.filter(i=>!sucia(i)),l=(cl.length?cl:all).sort((a,b)=>b.tMax-a.tMax);if(l[0])o[CAT[k].slot]=l[0]}
+    const o={};for(const k of ['maillot_c','culotte_c','calcetines']){const all=items.filter(i=>i.cat===k),cl=all.filter(i=>!sucia(i)),l=(cl.length?cl:all).sort((a,b)=>b.tMax-a.tMax);if(l[0])o[CAT[k].slot]=l[0]}
     $('vRef').textContent='Interior';$('vCalc').textContent='En rodillo no cuenta el tiempo de fuera: lo más ligero que tengas.';
     kit.innerHTML=lista(orden(o));$('bolsaW').classList.add('hidden');
     av.innerHTML='<div class="aviso">Ventilador, toalla y un bidón más de lo normal'+(S.int==='alta'?'; en series vas a sudar mucho, ten a mano un segundo maillot si vas a hacer más de 1 h.':'.')+'</div>';
@@ -344,6 +350,7 @@ function recomendar(){
     else if(sl.quita){if(fHi[k])fin[k]=fHi[k];else if(fLo[k])extra[k]=fLo[k]}
     else if(fMid[k])fin[k]=fMid[k];
   }
+  if(fMid.mono){delete fin.maillot;delete fin.culotte;fin.mono=fMid.mono}
   limpiar(fin,extra);
   if(S.llu==='posible'&&!fin.impermeable){const it=best('impermeable',lo.E,1)||(!fin.chaleco&&!extra.chaleco&&best('chaleco',lo.E,1));if(it)extra[slotOf(it)]=it}
   $('vRef').textContent=lo.E===hi.E?lo.E+' °C':lo.E+' a '+hi.E+' °C';
