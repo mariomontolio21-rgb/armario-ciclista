@@ -378,7 +378,8 @@ function recomendar(){
   if(isNaN(ti)){ $('vRef').textContent='--';$('vCalc').textContent='Indica la temperatura o pulsa «Actualizar tiempo».';kit.innerHTML='';$('bolsaW').classList.add('hidden');av.innerHTML='';last=null;return}
   if(!items.length){ $('vRef').textContent='--';$('vCalc').textContent='Añade prendas a tu armario (o carga el de ejemplo) para ver la recomendación.';kit.innerHTML='';av.innerHTML='';last=null;return}
   const tMin=isNaN(tf)?ti:Math.min(ti,tf),tMax=isNaN(tf)?ti:Math.max(ti,tf);
-  const lo=refTemp(tMin),hi=refTemp(tMax),lluvia=S.llu==='si';
+  // Chubasquero solo si dan lluvia o hace mucho viento.
+  const lo=refTemp(tMin),hi=refTemp(tMax),lluvia=S.llu==='si'||S.vie==='2';
   const fLo=conjunto(lo.E,lluvia),fHi=conjunto(hi.E,lluvia);
   // Lo fijo se elige para la temperatura media; lo que se quita, si solo hace falta en la parte fría, va al bolsillo.
   const mid=Math.round(((lo.E+hi.E)/2)*10)/10;
