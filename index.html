@@ -261,7 +261,11 @@ const SLOTS=[{k:'chaqueta'},{k:'impermeable'},{k:'maillot',req:1,n:'Maillot'},{k
  {k:'piernas',quita:1},{k:'manguitos',quita:1},{k:'cubrebocas',quita:1},{k:'braga',quita:1},{k:'calcetines'},{k:'pies'},{k:'guantes'},{k:'sotocasco',quita:1}];
 const slotOf=i=>CAT[i.cat]?.slot;
 // Prendas guardadas con las categorías de antes.
-function migrar(i){if(CAT[i.cat])return i;const t=(i.nombre||'')+' '+(i.modelo||'');
+// Regla de Mario: todo maillot corto se usa de 12 °C en adelante.
+const MC_MIN=12,MC_MAX=40;
+function regla(i){return i&&i.cat==='maillot_c'?{...i,tMin:MC_MIN,tMax:Math.max(MC_MAX,+i.tMax||0)}:i}
+function migrar(i){const m=migrar0(i);return m&&regla(m)}
+function migrar0(i){if(CAT[i.cat])return i;const t=(i.nombre||'')+' '+(i.modelo||'');
   const m={maillot:i.largo?'maillot_l':'maillot_c',culotte:i.largo?'culotte_l':'culotte_c',cabeza:'braga',perneras:/rodill/i.test(t)?'rodilleras':'perneras',extra:guessCat(t)||'sotocasco'}[i.cat];
   return m?{...i,cat:m}:null}
 // Adivina el tipo por el nombre, la marca y el modelo.
@@ -272,7 +276,7 @@ const PISTAS=[['mono',/\bmono\b|skin ?suit|speed ?suit|tri ?suit|body ?suit|aero
  ['maillot_l',/(maillot|jersey|camiseta).*(larg|long|\bls\b|thermal|t[eé]rmico)|long ?sleeve|manga larga/],['maillot_c',/maillot|jersey|camiseta|manga corta/]];
 function guessCat(t){t=String(t||'').toLowerCase();for(const [k,r] of PISTAS)if(r.test(t))return k;return null}
 const EJEMPLO=[
- ['Chaqueta de invierno','chaqueta',-10,9],['Chubasquero','impermeable',0,25],['Maillot manga corta','maillot_c',16,40],['Maillot térmico','maillot_l',3,16],
+ ['Chaqueta de invierno','chaqueta',-10,9],['Chubasquero','impermeable',0,25],['Maillot manga corta','maillot_c',12,40],['Maillot térmico','maillot_l',3,16],
  ['Chaleco cortavientos','chaleco',8,15],['Térmica sin mangas','base',15,28],['Térmica manga larga','base',-10,12],['Culotte corto','culotte_c',13,40],['Culotte largo térmico','culotte_l',-10,13],['Mono de verano','mono',18,35],
  ['Perneras','perneras',4,11],['Rodilleras','rodilleras',10,15],['Manguitos','manguitos',10,17],['Cubrebocas','cubrebocas',-10,2],['Braga de cuello','braga',-10,9],
  ['Calcetines finos','calcetines',13,40],['Calcetines de invierno','calcetines',-10,13],['Cubrezapatillas','cubre',-10,6],['Punteras','punteras',6,12],['Guantes cortos','guantes',12,40],['Guantes finos','guantes',5,13],['Guantes de invierno','guantes',-10,6],['Sotocasco','sotocasco',-10,5]];
@@ -447,7 +451,7 @@ let guardando=Promise.resolve();
 function guardarPerfil(){lsSet();if(!db)return;const d=perfil();
   guardando=guardando.then(()=>db.doc('ajustes/perfil').set(JSON.parse(JSON.stringify(d)))).catch(err=>aviso(err))}
 function aviso(err){$('estado').textContent=err?.code==='quota_exceeded'?'No queda espacio para guardar.':'No se pudo guardar en la nube; se queda en este navegador.'}
-async function guardarItem(it){
+async function guardarItem(it){it=regla(it);
   const i=items.findIndex(x=>x.id===it.id);if(i>=0)items[i]=it;else items.push(it);
   lsSet();todo();
   if(db){try{await db.collection('prendas').doc(it.id).set(JSON.parse(JSON.stringify({nombre:it.nombre,cat:it.cat,tMin:it.tMin,tMax:it.tMax,foto:it.foto||'',usado:it.usado||'',marca:it.marca,modelo:it.modelo,apodo:it.apodo,fabMin:it.fabMin,fabMax:it.fabMax,fabSrc:it.fabSrc,myMin:it.myMin,myMax:it.myMax})))}catch(e){aviso(e)}}
@@ -495,8 +499,9 @@ $('bFotoN').addEventListener('click',()=>{abrir(null);$('fFoto').click()});
 function pintarSrc(txt,url){const e=$('fFsrc');e.textContent='';if(!txt)return;e.append(txt);const u=url||fSrc;if(u&&/^https:\/\//.test(u)){const a=document.createElement('a');a.href=u;a.textContent=' Ver fuente';a.target='_blank';a.rel='noopener';e.append(a)}}
 function rangos(){return[num($('fFmin').value),num($('fFmax').value),num($('fMmin').value),num($('fMmax').value)]}
 function mix(){const r=mezcla(...rangos()),[a,b,c,d]=rangos(),e=$('fMix');
+  if($('fCat').value==='maillot_c'){e.innerHTML='Maillot corto: la app lo usa siempre de <b>12 °C en adelante</b>.';return}
   e.innerHTML=r?'Rango que usará la app: <b>'+r[0]+' a '+r[1]+' °C</b>'+(a!=null&&b!=null&&c!=null&&d!=null?' (50 % fabricante, 50 % tú)':a!=null&&b!=null?' (solo fabricante)':' (solo tu rango)'):'Rellena al menos uno de los dos rangos.'}
-for(const id of ['fFmin','fFmax','fMmin','fMmax'])$(id).addEventListener('input',mix);
+for(const id of ['fFmin','fFmax','fMmin','fMmax'])$(id).addEventListener('input',mix);$('fCat').addEventListener('change',mix);
 $('bBus').addEventListener('click',async()=>{
   const marca=$('fMar').value.trim(),modelo=$('fMod').value.trim();
   if(!modelo){pintarSrc('Escribe al menos el modelo o una descripción.');return}
@@ -530,7 +535,7 @@ $('bVolver').addEventListener('click',()=>{rech=[];recomendar();$('vUsada').text
 $('fCan').addEventListener('click',()=>$('dlg').close());
 $('fDel').addEventListener('click',()=>{if(editId)borrarItem(editId);$('dlg').close()});
 $('frm').addEventListener('submit',e=>{e.preventDefault();
-  const [a,b,c,d]=rangos(),r=mezcla(a,b,c,d);if(!r){mix();return}
+  const [a,b,c,d]=rangos(),r=mezcla(a,b,c,d)||($('fCat').value==='maillot_c'?[MC_MIN,MC_MAX]:null);if(!r){mix();return}
   const marca=$('fMar').value.trim().slice(0,40),modelo=$('fMod').value.trim().slice(0,60),apodo=$('fNom').value.trim().slice(0,60);
   const f=a!=null&&b!=null,m=c!=null&&d!=null;
   if(!marca&&!modelo){modoDatos(true);$('fMix').textContent='Escribe la marca y el modelo.';$('fMod').focus();return}
