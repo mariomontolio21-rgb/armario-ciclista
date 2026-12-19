@@ -311,10 +311,10 @@ function limpiar(o,x={}){
 // El mono sustituye a maillot y culotte cuando no los hay limpios para esa temperatura.
 function usaMono(o,E){const m=best('mono',E,0);if(!m)return;
   if(!o.maillot||!o.culotte||!fit(o.maillot,E)||!fit(o.culotte,E)||sucia(o.maillot)||sucia(o.culotte)||rechazada(o.maillot)||rechazada(o.culotte)){delete o.maillot;delete o.culotte;o.mono=m}}
-// Con chaqueta: térmica debajo y maillot (siempre hay maillot y culotte).
-function conChaqueta(o,E){if(!o.base){const b=best('base',E,1);if(b)o.base=b}}
-// Siempre un maillot y un culotte, largos o cortos.
-function siempre(o,E){for(const k of ['maillot','culotte'])if(!o[k]){const it=best(k,E,1);if(it)o[k]=it}}
+// Con chaqueta: solo la térmica debajo, sin maillot.
+function conChaqueta(o,E){delete o.maillot;if(!o.base){const b=best('base',E,1);if(b)o.base=b}}
+// Arriba siempre chaqueta o maillot (largo o corto); abajo siempre culotte (largo o corto).
+function siempre(o,E){for(const k of o.chaqueta?['culotte']:['maillot','culotte'])if(!o[k]){const it=best(k,E,1);if(it)o[k]=it}}
 function conjunto(E,lluvia){
   const o={};
   for(const sl of SLOTS){if(sl.k==='impermeable')continue;const it=best(sl.k,E,sl.req);if(it)o[sl.k]=it}
