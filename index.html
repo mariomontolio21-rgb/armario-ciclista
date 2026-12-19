@@ -309,8 +309,8 @@ let faltan=new Set();
 // Repensar: prendas descartadas para esta propuesta. Si hay otra que encaje, se usa; si no, se mantiene.
 let rech=[];const rechazada=i=>rech.includes(i.id);
 const dist=(it,E)=>E<it.tMin?it.tMin-E:E>it.tMax?E-it.tMax:0;
-function best(slot,E,forzar){
-  const all=items.filter(i=>slotOf(i)===slot),limpias=all.filter(i=>!sucia(i)),l=limpias.length?limpias:all;
+function best(slot,E,forzar,filtro){
+  const all=items.filter(i=>slotOf(i)===slot&&(!filtro||filtro(i))),limpias=all.filter(i=>!sucia(i)),l=limpias.length?limpias:all;
   if(!limpias.length&&all.length&&all.some(lavable))faltan.add(slot);
   const ok=l.filter(i=>fit(i,E)),nuevas=ok.filter(i=>!rechazada(i)),otras=l.filter(i=>!rechazada(i));
   // Al repensar vale también algo que se quede a 2 °C o menos de su rango.
@@ -332,11 +332,19 @@ function usaMono(o,E){const m=best('mono',E,0);if(!m)return;
 function conChaqueta(o,E){delete o.maillot;if(!o.base){const b=best('base',E,1);if(b)o.base=b}}
 // Arriba siempre chaqueta o maillot (largo o corto); abajo siempre culotte (largo o corto).
 function siempre(o,E){for(const k of o.chaqueta?['culotte']:['maillot','culotte'])if(!o[k]){const it=best(k,E,1);if(it)o[k]=it}}
+// Capas, como un ciclista: antes que una prenda larga, la corta con su complemento
+// (culotte corto + perneras o rodilleras; maillot corto + manguitos). Nunca complementos con la larga.
+const corto=c=>i=>i.cat===c;
+function capas(o,E){
+  if(o.culotte&&largo(o.culotte)){const acc=best('piernas',E,0),c=acc&&best('culotte',E,1,corto('culotte_c'));if(acc&&c){o.culotte=c;o.piernas=acc}}
+  if(!o.chaqueta&&o.maillot&&largo(o.maillot)){const acc=best('manguitos',E,0),m=acc&&best('maillot',E,1,corto('maillot_c'));if(acc&&m){o.maillot=m;o.manguitos=acc}}
+  if(largo(o.culotte))delete o.piernas;if(o.chaqueta||largo(o.maillot))delete o.manguitos;
+}
 function conjunto(E,lluvia){
   const o={};
   for(const sl of SLOTS){if(sl.k==='impermeable')continue;const it=best(sl.k,E,sl.req);if(it)o[sl.k]=it}
   limpiar(o);
-  if(o.chaqueta)conChaqueta(o,E);siempre(o,E);
+  if(o.chaqueta)conChaqueta(o,E);siempre(o,E);capas(o,E);
   if(lluvia){const it=best('impermeable',E,1);if(it)o.impermeable=it}
   return o;
 }
@@ -381,6 +389,8 @@ function recomendar(){
   }
   if(fin.chaqueta)conChaqueta(fin,mid);
   siempre(fin,mid);
+  // Si va corto gracias a un complemento, ese complemento se lleva (puesto o al bolsillo).
+  for(const [k,c] of [['piernas','culotte'],['manguitos','maillot']])if(fin[c]&&!largo(fin[c])&&fMid[k]&&!fin[k]&&!extra[k]&&!fit(fin[c],lo.E))fin[k]=fMid[k];
   limpiar(fin,extra);
   if(S.llu==='posible'&&!fin.impermeable){const it=best('impermeable',lo.E,1)||(!fin.chaleco&&!extra.chaleco&&best('chaleco',lo.E,1));if(it)extra[slotOf(it)]=it}
   $('vRef').textContent=lo.E===hi.E?lo.E+' °C':lo.E+' a '+hi.E+' °C';
@@ -391,7 +401,7 @@ function recomendar(){
   pintaZonas(Object.values(fin),'on');pintaZonas(ex,'bag');
   const avisos=[];
   for(const sl of SLOTS)if(faltan.has(sl.k)&&fin[sl.k])avisos.push('Todo lo de «'+(sl.n||CAT[fin[sl.k].cat].n)+'» está por lavar; te pongo lo que mejor va.');
-  for(const sl of SLOTS)if(sl.req&&fin[sl.k]&&!fit(fin[sl.k],mid)&&!(sl.k==='maillot'&&fin.chaqueta))avisos.push(items.some(i=>slotOf(i)===sl.k&&sucia(i)&&fit(i,mid))?'Tu '+sl.n.toLowerCase()+' para '+mid+' °C está por lavar; te pongo el limpio más cercano.':'Ningún '+sl.n.toLowerCase()+' cubre '+mid+' °C; te pongo el más cercano. Quizá te falte uno.');
+  for(const sl of SLOTS)if(sl.req&&fin[sl.k]&&!fit(fin[sl.k],mid)&&!(sl.k==='maillot'&&(fin.chaqueta||fin.manguitos||extra.manguitos))&&!(sl.k==='culotte'&&(fin.piernas||extra.piernas)))avisos.push(items.some(i=>slotOf(i)===sl.k&&sucia(i)&&fit(i,mid))?'Tu '+sl.n.toLowerCase()+' para '+mid+' °C está por lavar; te pongo el limpio más cercano.':'Ningún '+sl.n.toLowerCase()+' cubre '+mid+' °C; te pongo el más cercano. Quizá te falte uno.');
   if(S.llu==='si'&&!fin.impermeable)avisos.push('Va a llover y no tienes chubasquero en el armario.');
   if(lo.E<0)avisos.push('Temperatura de referencia bajo cero: cuidado con hielo en sombras y bajadas.');
   av.innerHTML=avisos.map(a=>'<div class="aviso">'+esc(a)+'</div>').join('');
