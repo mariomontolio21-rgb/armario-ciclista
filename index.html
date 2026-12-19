@@ -106,6 +106,7 @@ dialog form{padding:28px;display:grid;gap:16px}
 ul.kit li.sep{border-top:0;padding:16px 0 4px}ul.kit li.sep span{font-size:13px;color:var(--acc);font-weight:600}
 .item .foto{grid-column:1/-1;width:72px;height:72px;object-fit:cover;border-radius:14px}
 .resumen{background:var(--card);border-radius:16px;padding:14px 16px;line-height:1.5}.resumen b{font-weight:700}
+.copia{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 18px}.copia .meta{font-size:13px;flex:1 1 260px}.btnfile{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1px solid var(--line);cursor:pointer;font-weight:500}.btnfile input{display:none}#estado.mal{color:#c2412d;font-weight:600}
 .fotoW{display:flex;gap:14px;align-items:center;flex-wrap:wrap}#fFotoV{width:88px;height:88px;object-fit:cover;border-radius:16px}
 details summary{list-style:none}details summary::-webkit-details-marker{display:none}
 footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid var(--line)}
@@ -185,6 +186,9 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
   <div class="armhead">
     <div><h2>Mi armario</h2><p class="meta">Cada prenda con el rango de temperatura en el que te funciona.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="bEj" class="hidden">Cargar armario de ejemplo</button><button type="button" id="bFotoN" class="hidden">Añadir con foto</button><button type="button" id="bNueva" class="pri">Añadir prenda</button></div>
+  </div>
+  <div class="copia"><button type="button" id="bExp" class="ghost">Guardar copia</button><label class="ghost btnfile">Recuperar copia<input id="fImp" type="file" accept="application/json,.json"></label><span class="meta" id="vCopia">Tu armario se guarda solo en este navegador. Guarda una copia de vez en cuando por si cambias de móvil o borras los datos de Safari.</span></div>
+  <div style="display:none">
   </div>
   <div id="cats" class="cats"></div>
 
@@ -279,7 +283,16 @@ let items=[];let db=null,sample=null,editId=null,last=null;
 // ---- almacenamiento local (respaldo) ----
 const LS='armario-ciclista-v1';
 const lsGet=()=>{try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}};
-const lsSet=()=>{try{localStorage.setItem(LS,JSON.stringify({items,perfil:perfil()}))}catch(e){}};
+// Guarda al instante en este navegador y comprueba que se ha escrito de verdad.
+let lsOk=true;
+const lsSet=()=>{const txt=JSON.stringify({items,perfil:perfil(),guardado:Date.now()});
+  try{localStorage.setItem(LS,txt);lsOk=localStorage.getItem(LS)===txt}catch(e){lsOk=false}
+  pintarGuardado();return lsOk};
+function pintarGuardado(){const e=document.getElementById('estado');if(!e)return;
+  e.classList.toggle('mal',!lsOk);
+  e.textContent=lsOk?'Guardado en este navegador · '+items.length+' prenda'+(items.length===1?'':'s'):'⚠ No se ha podido guardar (¿modo privado o sin espacio?). Usa «Guardar copia» para no perder tu armario.'}
+// Si tienes la web abierta en otra pestaña, coge sus cambios en vez de pisarlos.
+window.addEventListener('storage',e=>{if(e.key!==LS||!e.newValue)return;try{const d=JSON.parse(e.newValue);items=(Array.isArray(d.items)?d.items:[]).map(migrar).filter(Boolean);todo();pintarGuardado()}catch(x){}});
 const perfil=()=>({dis:S.dis,coords:S.coords,ciudad:S.ciudad,sens:S.sens,int:S.int,dur:S.dur,clima:S.clima});
 
 // ---- recomendación ----
@@ -582,7 +595,20 @@ const loc=lsGet();
 if(loc){items=(Array.isArray(loc.items)?loc.items:[]).map(migrar).filter(Boolean);aplicarPerfil(loc.perfil)}
 S.hora=horaDefecto();
 syncCtl();todo();pintarClima();
-$('estado').textContent='Tu armario se guarda en este navegador';
+pintarGuardado();
+// Pide al navegador que no borre estos datos por su cuenta.
+navigator.storage?.persist?.().catch(()=>{});
+$('bExp').addEventListener('click',()=>{const d=new Date(),f='armario-ciclista-'+d.toISOString().slice(0,10)+'.json';
+  const b=new Blob([JSON.stringify({app:'armario-ciclista',version:1,fecha:d.toISOString(),items,perfil:perfil()},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $('vCopia').textContent='Copia descargada ('+items.length+' prendas): «'+f+'». Guárdala en Archivos o iCloud.'});
+$('fImp').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;
+  try{const txt=f.text?await f.text():await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});const d=JSON.parse(txt),l=(Array.isArray(d?.items)?d.items:[]).filter(i=>i&&typeof i==='object'&&i.id).map(migrar).filter(Boolean);
+    if(!l.length)throw new Error('vacía');
+    const ids=new Set(l.map(i=>i.id));items=[...items.filter(i=>!ids.has(i.id)),...l];if(d.perfil)aplicarPerfil(d.perfil);
+    lsSet();todo();$('vCopia').textContent='Copia recuperada: '+l.length+' prendas.'}
+  catch(x){$('vCopia').textContent='Ese archivo no es una copia del armario.'}
+  e.target.value=''});
 if(S.coords||S.ciudad)actualizarTiempo(true);else miUbicacion(true);
 $('bUbic').addEventListener('click',()=>miUbicacion(false));
 }
