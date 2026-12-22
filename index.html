@@ -74,6 +74,8 @@ ul.kit li span:last-child{color:var(--dark-mute);font-size:13px;white-space:nowr
 .fb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:22px;font-size:13px;color:var(--dark-mute)}
 .fb button{min-height:40px;font-size:14px}
 section.band{padding:48px 0;border-top:1px solid var(--line)}
+.dform{display:grid;gap:14px;max-width:760px;margin-bottom:28px}.dform textarea{width:100%;font:inherit;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink);resize:vertical}.dform .chk{display:flex;gap:8px;align-items:center;font-size:14px}.dform .acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dlist{list-style:none;padding:0;margin:0;display:grid;gap:12px;max-width:760px}.dlist li{background:var(--card);border-radius:18px;padding:16px 18px}.dlist h3{margin:0 0 6px;font-size:16px}.dlist p{margin:4px 0;white-space:pre-wrap;line-height:1.5}.dlist .k{font-size:13px;color:var(--mute)}.dlist .acc{display:flex;gap:8px;margin-top:8px}
 .armhead{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:end;margin-bottom:20px}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .cat{background:var(--card);border-radius:20px;padding:18px 20px}
@@ -203,6 +205,18 @@ footer{padding:28px 0 48px;color:var(--mute);font-size:13px;border-top:1px solid
   </div>
 </div></section>
 
+<section class="band" id="diarioS"><div class="wrap">
+  <div class="armhead"><div><h2>Diario de salidas</h2><p class="meta">Apunta a qué hora saliste, qué hiciste y qué tal fuiste con la ropa, con tus palabras.</p></div></div>
+  <form id="dForm" class="dform">
+    <div class="two"><label>Día<input id="dFecha" type="date" required></label><label>Hora de salida<input id="dHora" type="time" required></label></div>
+    <label>Qué hiciste<textarea id="dQue" rows="3" maxlength="2000" placeholder="Ej. 2 h de rodaje por la costa, series en la subida del final"></textarea></label>
+    <label>Qué tal con la ropa<textarea id="dRopa" rows="3" maxlength="2000" placeholder="Ej. Frío en las manos la primera media hora; las perneras sobraron al final"></textarea></label>
+    <label class="chk"><input id="dKit" type="checkbox" checked> Guardar también la ropa que me recomendaba la app</label>
+    <div class="acts"><button type="button" id="dCan" class="ghost hidden">Cancelar</button><button type="submit" class="pri" id="dOk">Guardar en el diario</button><span class="meta" id="dMsg"></span></div>
+  </form>
+  <ul class="dlist" id="dList"></ul>
+</div></section>
+
 <footer><div class="wrap">Tiempo de <a href="https://open-meteo.com/">Open-Meteo</a>. Tu armario se guarda solo en este navegador: no se envía a ningún sitio. Para tenerla como app, en Safari toca Compartir y «Añadir a pantalla de inicio».</div></footer>
 
 <dialog id="dlg"><form id="frm" method="dialog">
@@ -283,6 +297,8 @@ const EJEMPLO=[
 
 let S={dis:'carretera',int:'media',vie:'0',llu:'no',hora:'',dur:'2',tIni:'',tFin:'',ciudad:'',sens:0,clima:null};
 let items=[];let db=null,sample=null,editId=null,last=null;
+// Para el diario (otro script): acceso a la base de datos y a la última recomendación.
+window.__arm={get db(){return db},get last(){return last}};
 
 // ---- almacenamiento local (respaldo) ----
 const LS='armario-ciclista-v1';
@@ -616,19 +632,59 @@ pintarGuardado();
 // Pide al navegador que no borre estos datos por su cuenta.
 navigator.storage?.persist?.().catch(()=>{});
 $('bExp').addEventListener('click',()=>{const d=new Date(),f='armario-ciclista-'+d.toISOString().slice(0,10)+'.json';
-  const b=new Blob([JSON.stringify({app:'armario-ciclista',version:1,fecha:d.toISOString(),items,perfil:perfil()},null,1)],{type:'application/json'});
+  const b=new Blob([JSON.stringify({app:'armario-ciclista',version:1,fecha:d.toISOString(),items,perfil:perfil(),diario:window.diarioDatos?.()||[]},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=f;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   $('vCopia').textContent='Copia descargada ('+items.length+' prendas): «'+f+'». Guárdala en Archivos o iCloud.'});
 $('fImp').addEventListener('change',async e=>{const f=e.target.files?.[0];if(!f)return;
   try{const txt=f.text?await f.text():await new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsText(f)});const d=JSON.parse(txt),l=(Array.isArray(d?.items)?d.items:[]).filter(i=>i&&typeof i==='object'&&i.id).map(migrar).filter(Boolean);
     if(!l.length)throw new Error('vacía');
-    const ids=new Set(l.map(i=>i.id));items=[...items.filter(i=>!ids.has(i.id)),...l];if(d.perfil)aplicarPerfil(d.perfil);
+    const ids=new Set(l.map(i=>i.id));items=[...items.filter(i=>!ids.has(i.id)),...l];if(d.perfil)aplicarPerfil(d.perfil);if(Array.isArray(d.diario))window.diarioImportar?.(d.diario);
     lsSet();todo();$('vCopia').textContent='Copia recuperada: '+l.length+' prendas.'}
   catch(x){$('vCopia').textContent='Ese archivo no es una copia del armario.'}
   e.target.value=''});
 if(S.coords||S.ciudad)actualizarTiempo(true);else miUbicacion(true);
 $('bUbic').addEventListener('click',()=>miUbicacion(false));
 }
+</script>
+<script>
+// ---- Diario de salidas: texto libre de Mario, guardado en la app (y en este navegador como respaldo) ----
+(()=>{const DK='armario-ciclista-diario',$=id=>document.getElementById(id);
+let notas=[],editD=null,dbD=null;
+const leer=()=>{try{const v=JSON.parse(localStorage.getItem(DK)||'[]');return Array.isArray(v)?v:[]}catch(e){return[]}};
+const local=()=>{try{localStorage.setItem(DK,JSON.stringify(notas));return localStorage.getItem(DK)!==null}catch(e){return false}};
+const limpia=x=>({id:String(x.id||''),fecha:String(x.fecha||'').slice(0,10),hora:String(x.hora||'').slice(0,5),que:String(x.que||'').slice(0,2000),ropa:String(x.ropa||'').slice(0,2000),kit:String(x.kit||'').slice(0,600)});
+const hoy=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const ahora=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const e=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fechaTxt=f=>{const [y,m,d]=f.split('-').map(Number);if(!y)return f;return new Date(y,m-1,d).toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long'})};
+function pintar(){const l=notas.slice().sort((a,b)=>(b.fecha+b.hora).localeCompare(a.fecha+a.hora));
+  $('dList').innerHTML=l.length?l.map(n=>'<li><h3>'+e(fechaTxt(n.fecha))+' · '+e(n.hora)+'</h3>'+(n.que?'<p><b>Qué hice:</b> '+e(n.que)+'</p>':'')+(n.ropa?'<p><b>Con la ropa:</b> '+e(n.ropa)+'</p>':'')+(n.kit?'<p class="k">Ropa recomendada: '+e(n.kit)+'</p>':'')+'<div class="acc"><button type="button" class="ghost" data-de="'+e(n.id)+'">Editar</button><button type="button" class="ghost" data-dd="'+e(n.id)+'">Borrar</button></div></li>').join(''):'<li class="k">Todavía no has escrito ninguna salida.</li>'}
+function nuevo(){editD=null;$('dFecha').value=hoy();$('dHora').value=ahora();$('dQue').value='';$('dRopa').value='';$('dKit').checked=true;$('dKit').parentElement.classList.remove('hidden');$('dCan').classList.add('hidden');$('dOk').textContent='Guardar en el diario'}
+function kitHoy(){try{const L=window.__arm?.last,l=[...Object.values(L?.fin||{}),...Object.values(L?.extra||{})];return l.map(i=>i.nombre).join(', ')}catch(x){return''}}
+async function guardarD(n){const i=notas.findIndex(x=>x.id===n.id);if(i>=0)notas[i]=n;else notas.push(n);const ok=local();pintar();
+  if(dbD){try{await dbD.collection('diario').doc(n.id).set(n);$('dMsg').textContent='Guardado.';return}catch(x){$('dMsg').textContent=ok?'Guardado en este navegador (no se pudo en la nube).':'⚠ No se pudo guardar.';return}}
+  $('dMsg').textContent=ok?'Guardado.':'⚠ No se pudo guardar (¿modo privado?).'}
+async function borrarD(id){notas=notas.filter(x=>x.id!==id);local();pintar();if(dbD){try{await dbD.collection('diario').doc(id).delete()}catch(x){}}$('dMsg').textContent='Borrada.'}
+$('dForm').addEventListener('submit',ev=>{ev.preventDefault();const que=$('dQue').value.trim(),ropa=$('dRopa').value.trim();
+  if(!que&&!ropa){$('dMsg').textContent='Escribe qué hiciste o qué tal con la ropa.';$('dQue').focus();return}
+  const viejo=editD&&notas.find(x=>x.id===editD);
+  guardarD(limpia({id:editD||'d'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),fecha:$('dFecha').value||hoy(),hora:$('dHora').value||ahora(),que,ropa,kit:viejo?viejo.kit:($('dKit').checked?kitHoy():'')}));nuevo()});
+$('dCan').addEventListener('click',()=>{nuevo();$('dMsg').textContent=''});
+$('dList').addEventListener('click',ev=>{const b=ev.target.closest('[data-de],[data-dd]');if(!b)return;
+  if(b.dataset.dd){if(confirmarBorrado(b))borrarD(b.dataset.dd);return}
+  const n=notas.find(x=>x.id===b.dataset.de);if(!n)return;editD=n.id;$('dFecha').value=n.fecha;$('dHora').value=n.hora;$('dQue').value=n.que;$('dRopa').value=n.ropa;$('dKit').parentElement.classList.add('hidden');$('dCan').classList.remove('hidden');$('dOk').textContent='Guardar cambios';$('dQue').focus();$('dForm').scrollIntoView({behavior:'smooth',block:'start'})});
+// Borrar pide un segundo toque, sin ventanas emergentes.
+function confirmarBorrado(b){if(b.dataset.ok)return true;b.dataset.ok='1';b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{delete b.dataset.ok;b.textContent='Borrar'},4000);return false}
+window.addEventListener('storage',ev=>{if(ev.key===DK){notas=leer().map(limpia);pintar()}});
+window.diarioDatos=()=>notas.slice();window.diarioImportar=l=>{const ids=new Set(l.map(x=>x.id));notas=[...notas.filter(x=>!ids.has(x.id)),...l.map(limpia).filter(x=>x.id)];local();pintar()};
+notas=leer().map(limpia);nuevo();pintar();
+// Con la base de datos de la app: el diario se guarda allí y se sincroniza.
+let intentos=0;const t=setInterval(()=>{const d=window.__arm?.db||null;
+  if(d){clearInterval(t);dbD=d;d.collection('diario').onSnapshot(s=>{if(s.metadata.fromCache&&s.empty)return;const remoto=s.docs.map(x=>limpia({...x.data(),id:x.id}));
+    const ids=new Set(remoto.map(x=>x.id)),soloAqui=notas.filter(x=>!ids.has(x.id));notas=[...remoto,...soloAqui];local();pintar();
+    if(!s.metadata.fromCache)for(const n of soloAqui)d.collection('diario').doc(n.id).set(n).catch(()=>{})},()=>{})}
+  else if(++intentos>40)clearInterval(t)},500);
+})();
 </script>
 </body>
 </html>
